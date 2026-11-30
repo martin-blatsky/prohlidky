@@ -1,4 +1,4 @@
-/* Vyplnit prohlídku v BMS / CEV2 (M. Blatský + Claude), verze 0.1
+/* Vyplnit prohlídku v BMS / CEV2 (M. Blatský + Claude), verze 0.2 (30. 11. 2026 – nové volání číselníků BMS)
    Spouští se na otevřeném detailu NEDOKONČENÉ prohlídky v bms.clevera.cz nebo cev2.rsd.cz/bridge.
    Vstup: vyplneni.json (z pracovního protokolu) nebo data.json z exportu aplikace Prohlídky mostů
           + volitelně fotky ze složky foto/ exportu (párují se podle čísla na začátku názvu souboru).
@@ -66,7 +66,10 @@
   let D, CIS, CASTI, TYP_FOTO;
   try {
     D = await detail();
-    CIS = await get('/codelistdata/GetCiselnikListForProhlidkaEdit?skupinaCiselniku=Prohlidka');
+    // BMS (11/2026) zrušilo GetCiselnikListForProhlidkaEdit (404) – stránka bere číselníky z GetCiselnikList; původní volání jen jako záloha
+    CIS = await get('/codelistdata/GetCiselnikList?skupinaCiselniku=Prohlidka')
+      .then(j => (j.StupenNalehavostiList || []).length ? j : Promise.reject(new Error('prázdný číselník')))
+      .catch(() => get('/codelistdata/GetCiselnikListForProhlidkaEdit?skupinaCiselniku=Prohlidka'));
     CASTI = ((await get('/inspectiondata/GetProhlidkaObjektCastList')).ProhlidkaObjektCastList || []);
     const P = await get('/codelistdata/GetCiselnikList?skupinaCiselniku=PrilohaInspekce');
     TYP_FOTO = ((P.TypPrilohyList || []).find(t => /^fotografie$/i.test(t.Nazev)) || (P.TypPrilohyList || [])[0] || {}).GuidId;
@@ -198,7 +201,9 @@
         if (!por) por = Math.max(0, ...(RU.PrilohaList || []).filter(a => !a.JeSmazan).map(a => a.Poradi || 0));
         for (const [k, f] of fot.entries()) {
           const file = FILES[f.cislo];
-          const at = { GuidId: PG, DatumVlozeni: new Date().toISOString(), Popis: f.popis, Tisknout: true, Poradi: por + k + 1, TypPrilohyGuidId: TYP_FOTO, Popis_New: f.popis };
+          // číslo fotky na začátek popisku (např. „3032 – Mostní závěr…“), ať jde dohledat podle odkazů v textu závad
+          const pop = /^\s*\d+\s*[–-]/.test(f.popis || '') ? f.popis : `${f.cislo} – ${f.popis || ''}`.trim();
+          const at = { GuidId: PG, DatumVlozeni: new Date().toISOString(), Popis: pop, Tisknout: true, Poradi: por + k + 1, TypPrilohyGuidId: TYP_FOTO, Popis_New: pop };
           const fd = new FormData(); fd.append('UploadedFile', file, file.name); fd.append('Atributy', JSON.stringify(at)); fd.append('StopMarker', 'true');
           const r = await fetch(url, { method: 'POST', credentials: 'same-origin', body: fd });
           if (!r.ok) { errs.push(`foto ${f.cislo}: HTTP ${r.status}`); log(`✗ foto ${f.cislo} (${file.name}): HTTP ${r.status}`, 'e'); continue; }
