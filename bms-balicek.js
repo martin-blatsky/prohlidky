@@ -110,13 +110,14 @@
         }
       } catch (e) { rows.push({ evc, err: e.message }); }
     }
+    const kdo = p => p.z.ProhlidkarNazev ? ` – ${esc(p.z.ProhlidkarNazev)}` : '';
     const nedok = p => hotova(p) ? '' : ` <span class="err">(nedokončena${opt.vse ? '' : ', dokončená neexistuje'})</span>`;
     const volba = (v, k, i) => `<div>${TYPN[v.typ]}: <span class="err">poslední je nedokončená</span><br>
-      <select class="pmb-sel" data-r="${k}" data-i="${i}"><option value="dok">poslední dokončená ${cz(v.dok.datum)}</option>
-      <option value="ned">nedokončená ${cz(v.ned.datum)}</option><option value="obe">obě</option></select></div>`;
+      <select class="pmb-sel" data-r="${k}" data-i="${i}"><option value="dok">poslední dokončená ${cz(v.dok.datum)}${kdo(v.dok)}</option>
+      <option value="ned">nedokončená ${cz(v.ned.datum)}${kdo(v.ned)}</option><option value="obe">obě</option></select></div>`;
     const PORADI = ['hlavni', 'mimoradna', 'bezna', 'jina'];
-    const radky = (r, k) => (opt.vse ? r.pick.map(p => ({ t: p.typ, h: `<div>${TYPN[p.typ]} ${cz(p.datum)}${nedok(p)}</div>` }))
-      : [...r.pick.map(p => ({ t: p.typ, h: `<div>${TYPN[p.typ]} ${cz(p.datum)}${nedok(p)}</div>` })), ...r.volby.map((v, i) => ({ t: v.typ, h: volba(v, k, i) }))]
+    const radky = (r, k) => (opt.vse ? r.pick.map(p => ({ t: p.typ, h: `<div>${TYPN[p.typ]} ${cz(p.datum)}${kdo(p)}${nedok(p)}</div>` }))
+      : [...r.pick.map(p => ({ t: p.typ, h: `<div>${TYPN[p.typ]} ${cz(p.datum)}${kdo(p)}${nedok(p)}</div>` })), ...r.volby.map((v, i) => ({ t: v.typ, h: volba(v, k, i) }))]
         .sort((a, c) => PORADI.indexOf(a.t) - PORADI.indexOf(c.t))).map(x => x.h).join('');
     b.innerHTML = `<div class="m">Zkontroluj, že jde opravdu o tyto mosty. Stáhnou se jen zaškrtnuté.</div>
       <table><tr><th></th><th>Most</th><th>Stáhne se</th></tr>${rows.map((r, k) => r.err
@@ -196,7 +197,7 @@
     };
     for (const [k, a] of fot.entries()) {
       if (foto) log(`fotky ${k + 1}/${fot.length}`);
-      out.fota.push({ poradi: a.Poradi, popis: a.Popis || a.Soubor || '', img: foto ? await img(a._BigThumbnail) : null });
+      out.fota.push({ poradi: a.Poradi, popis: a.Popis || a.Soubor || '', soubor: a.Soubor || '', img: foto ? await img(a._BigThumbnail) : null });
     }
     return out;
   }
