@@ -110,7 +110,15 @@
         }
       } catch (e) { rows.push({ evc, err: e.message }); }
     }
-    const kdo = p => p.z.ProhlidkarNazev ? ` – ${esc(p.z.ProhlidkarNazev)}` : '';
+    // prohlížející: seznam prohlídek ho nemusí vracet → dočíst z detailu (jen prohlídky ke stažení / k volbě)
+    const jmeno = z => z.ProhlidkarNazev || Object.entries(z).filter(([k, v]) => typeof v === 'string' && v && /prohlidkar|provedl/i.test(k) && !/guid|id$/i.test(k)).map(([, v]) => v)[0] || '';
+    const bezJmena = [...new Set(rows.flatMap(r => r.err ? [] : [...r.pick, ...r.volby.flatMap(v => [v.ned, v.dok])]))].filter(p => !jmeno(p.z));
+    if (bezJmena.length && bezJmena.length <= 60) {
+      for (let i = 0; i < bezJmena.length; i += 4) await Promise.all(bezJmena.slice(i, i + 4).map(async p => {
+        try { const d = await g(`/api/inspectiondata/GetProhlidkaDetail?guidId=${p.guid}`); p.z.ProhlidkarNazev = jmeno(d.ZakladniUdaje || {}); } catch (e) { /* jméno chybí – nevadí */ }
+      }));
+    }
+    const kdo = p => jmeno(p.z) ? ` – ${esc(jmeno(p.z))}` : '';
     const nedok = p => hotova(p) ? '' : ` <span class="err">(nedokončena${opt.vse ? '' : ', dokončená neexistuje'})</span>`;
     const volba = (v, k, i) => `<div>${TYPN[v.typ]}: <span class="err">poslední je nedokončená</span><br>
       <select class="pmb-sel" data-r="${k}" data-i="${i}"><option value="dok">poslední dokončená ${cz(v.dok.datum)}${kdo(v.dok)}</option>
